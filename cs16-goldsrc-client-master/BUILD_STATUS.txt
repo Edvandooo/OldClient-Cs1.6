@@ -1,0 +1,25 @@
+CS16 CUSTOM CLIENT - BUILD STATUS
+=================================
+
+Implemented source integration checks performed in this environment:
+- cl_dll/customclient/customclient.cpp: clang C++17 syntax check OK
+- cl_dll/ammo.cpp: syntax check OK
+- cl_dll/view.cpp: syntax check OK
+- cl_dll/hud.cpp: syntax check OK
+- cl_dll/hud_redraw.cpp: syntax check OK
+- cl_dll/ui/vgui1/cs_vgui_bridge.cpp: syntax check OK
+- cl_dll/ui/vgui1/cs_vgui_viewport.cpp: syntax check OK using a minimal Win32 API declaration shim solely for parser/type checking
+- cl_dll/cl_dll.vcxproj: XML parse OK
+
+NOT performed here:
+- MSVC Win32/x86 link
+- PE32 export/dependency verification
+- runtime launch in Steam GoldSrc
+
+Reason: this execution environment does not contain Visual Studio/MSVC or the
+Windows SDK. The VGUI1 part of this repository relies on Valve's vgui.dll C++
+ABI, so substituting a Linux/MinGW build and calling it a valid Steam client.dll
+would be technically incorrect.
+
+On Windows, run BUILD_CUSTOM_CLIENT.bat. It invokes the repository's x86 build
+and verify-client.ps1, then produces CS16-CUSTOM-CLIENT/client.dll.

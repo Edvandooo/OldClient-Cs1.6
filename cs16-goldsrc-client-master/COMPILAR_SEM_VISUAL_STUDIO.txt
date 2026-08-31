@@ -1,0 +1,22 @@
+COMPILAR SEM INSTALAR VISUAL STUDIO NO PC
+=========================================
+
+Este projeto inclui um workflow do GitHub Actions em:
+.github/workflows/build-client.yml
+
+PASSOS
+1. Crie um repositorio no GitHub (pode ser PRIVATE).
+2. Envie TODO o conteudo desta pasta para o repositorio.
+3. No GitHub, abra a aba Actions.
+4. Escolha "Build CS16 Custom Client x86".
+5. Clique em "Run workflow".
+6. Espere o build terminar.
+7. Abra a execucao concluida e baixe o Artifact:
+   CS16-CUSTOM-CLIENT-x86
+8. Dentro dele estara o client.dll compilado em Release x86.
+
+Nao precisa instalar Visual Studio, MSVC ou Windows SDK no seu computador.
+A compilacao acontece no runner Windows do GitHub.
+
+OBSERVACAO
+O workflow usa MSVC v143 no Windows Server 2022 para manter build Win32/x86.

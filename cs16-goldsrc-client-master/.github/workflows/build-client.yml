@@ -1,0 +1,71 @@
+name: Build CS16 Custom Client x86
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build client.dll Release x86
+        shell: cmd
+        run: >-
+          msbuild cl_dll\cl_dll.vcxproj
+          /m
+          /t:Rebuild
+          /p:Configuration=Release
+          /p:Platform=Win32
+          /p:PlatformToolset=v143
+          /p:WindowsTargetPlatformVersion=10.0
+
+      - name: Verify client.dll exists
+        shell: powershell
+        run: |
+          $dll = Join-Path $env:GITHUB_WORKSPACE 'build\Release\client.dll'
+          if (!(Test-Path $dll)) { throw "client.dll was not produced at $dll" }
+          Write-Host "Built: $dll"
+          Get-Item $dll | Format-List Name,Length,LastWriteTime
+
+      - name: Verify PE x86 and exports
+        shell: cmd
+        run: |
+          dumpbin /headers build\Release\client.dll | findstr /i "machine"
+          dumpbin /exports build\Release\client.dll > build\Release\exports.txt
+          type build\Release\exports.txt
+
+      - name: Prepare install package
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path 'dist\CS16-CUSTOM-CLIENT' | Out-Null
+          Copy-Item 'build\Release\client.dll' 'dist\CS16-CUSTOM-CLIENT\client.dll'
+          if (Test-Path 'README_CUSTOMCLIENT.txt') {
+            Copy-Item 'README_CUSTOMCLIENT.txt' 'dist\CS16-CUSTOM-CLIENT\README.txt'
+          }
+          @"
+          INSTALLATION
+          ============
+          1. Close Counter-Strike 1.6.
+          2. Back up Half-Life\cstrike\cl_dlls\client.dll.
+          3. Copy this client.dll to Half-Life\cstrike\cl_dlls\client.dll.
+          4. Start CS 1.6.
+          5. Open console and use: cc_menu
+
+          Build target: Win32 / x86 / Release
+          Compiler: MSVC v143 on GitHub Actions windows-2022
+          "@ | Set-Content -Encoding ASCII 'dist\CS16-CUSTOM-CLIENT\INSTALL.txt'
+
+      - name: Upload compiled client
+        uses: actions/upload-artifact@v4
+        with:
+          name: CS16-CUSTOM-CLIENT-x86
+          path: dist/CS16-CUSTOM-CLIENT/
+          if-no-files-found: error

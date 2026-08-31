@@ -1,0 +1,1111 @@
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/BUILD_CUSTOM_CLIENT.bat cs16_custom_work/cs16-goldsrc-client-master/BUILD_CUSTOM_CLIENT.bat
+--- cs16_original_check/cs16-goldsrc-client-master/BUILD_CUSTOM_CLIENT.bat	1970-01-01 00:00:00.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/BUILD_CUSTOM_CLIENT.bat	2026-08-31 05:05:26.330345352 +0000
+@@ -0,0 +1,13 @@
++@echo off
++setlocal
++cd /d "%~dp0"
++powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\build-custom-client.ps1"
++if errorlevel 1 (
++  echo.
++  echo BUILD FAILED.
++  pause
++  exit /b 1
++)
++echo.
++echo BUILD COMPLETE. Open the CS16-CUSTOM-CLIENT folder.
++pause
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/README_CUSTOMCLIENT.txt cs16_custom_work/cs16-goldsrc-client-master/README_CUSTOMCLIENT.txt
+--- cs16_original_check/cs16-goldsrc-client-master/README_CUSTOMCLIENT.txt	1970-01-01 00:00:00.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/README_CUSTOMCLIENT.txt	2026-08-31 05:05:26.334093373 +0000
+@@ -0,0 +1,119 @@
++CS 1.6 CUSTOM CLIENT - PERSONALIZATION V1
++=========================================
++
++BASE
++----
++FuryBaM/cs16-goldsrc-client, kept as a Steam GoldSrc Win32/x86 client.
++No Xash-only API was added by the personalization layer.
++
++WHAT IS IMPLEMENTED IN THIS V1
++------------------------------
++- In-client VGUI options menu: type `cc_menu` in console.
++- Categories: HUD, Crosshair, Viewmodel, Radar, Scoreboard, Audio, Video,
++  Controls, Advanced, Profiles/Presets.
++- Buttons are connected to real client/engine CVARs; they are not mockups.
++- Crosshair presets and live settings for size, gap, thickness, dot, T-shape,
++  outline, dynamic behavior, color cycle and alpha cycle.
++- Crosshair now uses `xhair_color` in the custom renderer and stays centered
++  when HUD layout scale changes.
++- Independent crosshair dot size, alpha and outline thickness CVARs.
++- Viewmodel X/Y/Z offsets applied to the local weapon model only.
++- Viewmodel sway intensity plus existing GoldSrc bob/weapon-lag controls.
++- Radar controls wired to the base client's radar CVARs.
++- Scoreboard avatar/health/money/packet-loss toggles.
++- Audio/video/mouse controls that use normal legitimate GoldSrc CVARs.
++- Client presets: classic, competitive, minimal, modern, low-end.
++- Persistent named profiles saved under cstrike/customclient/profiles/*.cfg.
++- Crosshair text export/import code (CCX1 format).
++- Existing weapon prediction/events, Steam integration, spectator, buy/team
++  menus and GoldSrc exports are left in place.
++
++MAIN COMMANDS
++-------------
++cc_menu
++cc_help
++cc_hud
++cc_crosshair
++cc_viewmodel
++cc_radar
++cc_scoreboard
++cc_audio
++cc_video
++cc_controls
++cc_advanced
++cc_profiles
++cc_reset
++
++cc_preset classic
++cc_preset competitive
++cc_preset minimal
++cc_preset modern
++cc_preset low
++
++cc_crosshair_preset default
++cc_crosshair_preset small
++cc_crosshair_preset competitive
++cc_crosshair_preset dot
++cc_crosshair_preset sharp
++cc_crosshair_export
++cc_crosshair_import "CCX1:..."
++
++cc_viewmodel_preset classic
++cc_viewmodel_preset competitive
++cc_viewmodel_preset low
++cc_viewmodel_preset center
++cc_viewmodel_preset minimal
++
++cc_profile_save MyConfig
++cc_profile_load MyConfig
++cc_profile_delete MyConfig
++cc_profile_export MyConfig
++cc_profile_import MyConfig
++
++CUSTOM CVARS
++------------
++cc_hud_scale                 0.65 .. 1.50
++cc_hud_opacity               reserved for broader HUD migration
++cc_viewmodel_x               -12 .. 12
++cc_viewmodel_y               -12 .. 12
++cc_viewmodel_z               -12 .. 12
++cc_viewmodel_sway            0 .. 2
++cc_crosshair_alpha           0 .. 1
++cc_crosshair_dot_size        0 = follows thickness, otherwise custom size
++cc_crosshair_outline         0/1
++cc_crosshair_outline_thickness 1+
++
++BUILD (WINDOWS / REQUIRED FOR THE DLL)
++--------------------------------------
++This repository's VGUI1 implementation derives from classes in Valve's
++vgui.dll and therefore requires the MSVC x86 ABI. Build it with Visual Studio
++C++ Win32/x86 tools; do not use an x64 target.
++
++Fast path:
++1. Double-click BUILD_CUSTOM_CLIENT.bat
++2. The script builds Release/x86.
++3. scripts/verify-client.ps1 verifies PE32/x86 and required GoldSrc exports.
++4. Output is copied to CS16-CUSTOM-CLIENT\client.dll.
++
++INSTALL
++-------
++1. Back up Half-Life\cstrike\cl_dlls\client.dll
++2. Copy the new client.dll there.
++3. Start Counter-Strike 1.6.
++4. Open console and run: cc_menu
++
++IMPORTANT LIMITATIONS OF THIS V1
++--------------------------------
++- A dedicated graphical crosshair preview box is not implemented yet; changes
++  are immediate in-game and presets are live.
++- `cc_hud_scale` is wired into the base client's existing HUD scale path, but
++  the old GoldSrc HUD is not yet fully migrated to a transform-aware layout;
++  not every legacy sprite/text element scales uniformly yet.
++- Viewmodel FOV/true model transparency/animation-speed overrides are not
++  forced because Steam GoldSrc does not expose a clean safe client API for all
++  of them. X/Y/Z, bob and sway are implemented without touching gameplay.
++- Scoreboard/radar styling builds on the modern/vanilla systems already in the
++  base. Full freeform per-column/per-element dragging is not in this V1.
++
++No cheat features were added: no ESP, wallhack, aimbot, triggerbot, automatic
++bunnyhop, fake lag or server-state advantage.
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/cl_dll/ammo.cpp cs16_custom_work/cs16-goldsrc-client-master/cl_dll/ammo.cpp
+--- cs16_original_check/cs16-goldsrc-client-master/cl_dll/ammo.cpp	2026-08-27 16:15:27.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/cl_dll/ammo.cpp	2026-08-31 05:01:07.559664774 +0000
+@@ -18,6 +18,7 @@
+ // implementation of CHudAmmo class
+ //
+ #include "hud.h"
++#include "customclient/customclient.h"
+ #include "cvardef.h"
+ #include "cl_util.h"
+ #include "parsemsg.h"
+@@ -1647,17 +1648,19 @@
+ 
+ void CHudAmmo::DrawCrosshair(int weaponId)
+ {
+-	int center_x = int((ScreenWidth / 2) * gHUD.m_flScale);
+-	int center_y = int((ScreenHeight / 2) * gHUD.m_flScale);
++	// Crosshair uses physical screen coordinates. HUD layout scaling must never
++	// move the aim point away from the true center of the viewport.
++	int center_x = ScreenWidth / 2;
++	int center_y = ScreenHeight / 2;
+ 
+ 	int dx = 0, dy = 0;
+ 	V_RecoilCrosshairOffset(ScreenWidth, ScreenHeight, dx, dy);
+-	center_x += int(dx * gHUD.m_flScale);
+-	center_y += int(dy * gHUD.m_flScale);
++	center_x += dx;
++	center_y += dy;
+ 
+-	int gap = ScaleForRes(GetCrosshairGap(weaponId), int(ScreenHeight * gHUD.m_flScale));
+-	int length = ScaleForRes(xhair_size->value, int(ScreenHeight * gHUD.m_flScale));
+-	int thickness = ScaleForRes(xhair_thick->value, int(ScreenHeight * gHUD.m_flScale));
++	int gap = ScaleForRes(GetCrosshairGap(weaponId), ScreenHeight);
++	int length = ScaleForRes(xhair_size->value, ScreenHeight);
++	int thickness = ScaleForRes(xhair_thick->value, ScreenHeight);
+ 	thickness = max(1, thickness);
+ 
+ 	wrect_t inner, outer;
+@@ -1676,17 +1679,19 @@
+ 	int x1 = x0 + thickness;
+ 	int y1 = y0 + thickness;
+ 
+-	// цвет прицела из HUD по умолчанию
+-	int r, g, b;
+-	DrawUtils::UnpackRGB(r, g, b, gHUD.m_iDefaultHUDColor);
+-
+-	byte cr = (byte)r;
+-	byte cg = (byte)g;
+-	byte cb = (byte)b;
+-	byte ca = 255; // альфа
++	// Custom crosshair color is independent from the HUD color. Accept RGB or RGBA.
++	int r = 0, g = 255, b = 0, a = 255;
++	if (xhair_color && xhair_color->string)
++	{
++		const int parsed = sscanf(xhair_color->string, "%d %d %d %d", &r, &g, &b, &a);
++		if (parsed < 3) { r = 0; g = 255; b = 0; a = 255; }
++		if (parsed == 3) a = 255;
++	}
++	r = bound(0, r, 255); g = bound(0, g, 255); b = bound(0, b, 255); a = bound(0, a, 255);
++	const float alphaScale = cc_crosshair_alpha ? bound(0.0f, cc_crosshair_alpha->value, 1.0f) : 1.0f;
++	byte cr = (byte)r; byte cg = (byte)g; byte cb = (byte)b; byte ca = (byte)(a * alphaScale);
+ 
+-	// цвет подкладки
+-	byte pr = 0, pg = 0, pb = 0, pa = 128; // полупрозрачная подложка
++	byte pr = 0, pg = 0, pb = 0, pa = ca;
+ 
+ 	if (gEngfuncs.pTriAPI) {
+ 		auto tri = gEngfuncs.pTriAPI;
+@@ -1697,7 +1702,14 @@
+ 
+ 	// БЕЗ gRenderAPI.* и m_WhiteTex
+ 	if (xhair_dot->value)
+-		DrawCrosshairSection(x0, y0, x1, y1);
++	{
++		int dotSize = cc_crosshair_dot_size && cc_crosshair_dot_size->value > 0
++			? ScaleForRes(cc_crosshair_dot_size->value, ScreenHeight) : thickness;
++		dotSize = max(1, dotSize);
++		const int dotX0 = center_x - dotSize / 2;
++		const int dotY0 = center_y - dotSize / 2;
++		DrawCrosshairSection(dotX0, dotY0, dotX0 + dotSize, dotY0 + dotSize);
++	}
+ 
+ 	if (!xhair_t->value)
+ 		DrawCrosshairSection(x0, outer.top, x1, inner.top);
+@@ -1709,11 +1721,22 @@
+ 	if (gEngfuncs.pTriAPI && xhair_additive->value)
+ 		gEngfuncs.pTriAPI->RenderMode(kRenderTransAlpha);
+ 
+-	// padding
+-	if (xhair_pad->value) {
+-		int pad = (int)xhair_pad->value;
+-		if (xhair_dot->value)            DrawCrosshairPadding(pad, x0, y0, x1, y1);
+-		if (!xhair_t->value)             DrawCrosshairPadding(pad, x0, outer.top, x1, inner.top);
++	// Outline plus legacy xhair_pad support.
++	int pad = xhair_pad ? (int)xhair_pad->value : 0;
++	if (cc_crosshair_outline && cc_crosshair_outline->value != 0.0f)
++		pad = max(pad, cc_crosshair_outline_thickness ? (int)cc_crosshair_outline_thickness->value : 1);
++	if (pad > 0)
++	{
++		if (xhair_dot->value)
++		{
++			int dotSize = cc_crosshair_dot_size && cc_crosshair_dot_size->value > 0
++				? ScaleForRes(cc_crosshair_dot_size->value, ScreenHeight) : thickness;
++			dotSize = max(1, dotSize);
++			const int dotX0 = center_x - dotSize / 2;
++			const int dotY0 = center_y - dotSize / 2;
++			DrawCrosshairPadding(pad, dotX0, dotY0, dotX0 + dotSize, dotY0 + dotSize);
++		}
++		if (!xhair_t->value) DrawCrosshairPadding(pad, x0, outer.top, x1, inner.top);
+ 		DrawCrosshairPadding(pad, x0, inner.bottom, x1, outer.bottom);
+ 		DrawCrosshairPadding(pad, outer.left, y0, inner.left, y1);
+ 		DrawCrosshairPadding(pad, inner.right, y0, outer.right, y1);
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/cl_dll/cl_dll.vcxproj cs16_custom_work/cs16-goldsrc-client-master/cl_dll/cl_dll.vcxproj
+--- cs16_original_check/cs16-goldsrc-client-master/cl_dll/cl_dll.vcxproj	2026-08-27 16:15:27.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/cl_dll/cl_dll.vcxproj	2026-08-31 04:59:24.950793731 +0000
+@@ -61,6 +61,7 @@
+       <PreprocessorDefinitions>MATHLIB_USE_C_ASSERT;NO_MALLOC_OVERRIDE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+     </ClCompile>
+     <ClCompile Include="ui\vgui1\cs_vgui_viewport.cpp" />
++    <ClCompile Include="customclient\customclient.cpp" />
+     <ClCompile Include="com_weapons.cpp" />
+     <ClCompile Include="cs_wpn\cs_weapons.cpp">
+       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">false</ExcludedFromBuild>
+@@ -145,6 +146,7 @@
+     <ClCompile Include="voice_status.cpp" />
+   </ItemGroup>
+   <ItemGroup>
++    <ClInclude Include="customclient\customclient.h" />
+     <ClInclude Include="..\common\parsemsg.h" />
+     <ClInclude Include="..\game_shared\vgui_scrollbar2.h" />
+     <ClInclude Include="..\game_shared\vgui_slider2.h" />
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/cl_dll/customclient/customclient.cpp cs16_custom_work/cs16-goldsrc-client-master/cl_dll/customclient/customclient.cpp
+--- cs16_original_check/cs16-goldsrc-client-master/cl_dll/customclient/customclient.cpp	1970-01-01 00:00:00.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/cl_dll/customclient/customclient.cpp	2026-08-31 05:05:33.768621043 +0000
+@@ -0,0 +1,418 @@
++#include "hud.h"
++#include "cl_util.h"
++#include "customclient.h"
++#include "ui/vgui1/cs_vgui.h"
++
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#if defined(_WIN32)
++#include <direct.h>
++#else
++#include <sys/stat.h>
++#include <sys/types.h>
++#endif
++
++cvar_t* cc_hud_scale = NULL;
++cvar_t* cc_hud_opacity = NULL;
++cvar_t* cc_viewmodel_x = NULL;
++cvar_t* cc_viewmodel_y = NULL;
++cvar_t* cc_viewmodel_z = NULL;
++cvar_t* cc_viewmodel_sway = NULL;
++cvar_t* cc_crosshair_alpha = NULL;
++cvar_t* cc_crosshair_dot_size = NULL;
++cvar_t* cc_crosshair_outline = NULL;
++cvar_t* cc_crosshair_outline_thickness = NULL;
++
++namespace
++{
++enum
++{
++    CC_MENU_ROOT = 101,
++    CC_MENU_HUD = 102,
++    CC_MENU_CROSSHAIR = 103,
++    CC_MENU_VIEWMODEL = 104,
++    CC_MENU_RADAR = 105,
++    CC_MENU_SCOREBOARD = 106,
++    CC_MENU_AUDIO = 107,
++    CC_MENU_VIDEO = 108,
++    CC_MENU_CONTROLS = 109,
++    CC_MENU_ADVANCED = 110,
++    CC_MENU_PROFILES = 111
++};
++
++struct DefaultValue { const char* name; const char* value; };
++
++static const DefaultValue g_defaults[] =
++{
++    {"cc_hud_scale", "1.0"}, {"cc_hud_opacity", "1.0"},
++    {"cc_viewmodel_x", "0"}, {"cc_viewmodel_y", "0"}, {"cc_viewmodel_z", "0"}, {"cc_viewmodel_sway", "1"},
++    {"cc_crosshair_alpha", "1.0"}, {"cc_crosshair_dot_size", "0"},
++    {"cc_crosshair_outline", "0"}, {"cc_crosshair_outline_thickness", "1"},
++    {"xhair_enable", "0"}, {"xhair_gap", "0"}, {"xhair_size", "4"}, {"xhair_thick", "0"},
++    {"xhair_pad", "0"}, {"xhair_dot", "0"}, {"xhair_t", "0"}, {"xhair_dynamic_scale", "0"},
++    {"xhair_gap_useweaponvalue", "0"}, {"xhair_dynamic_move", "1"},
++    {"xhair_color", "0 255 0 255"}, {"xhair_additive", "0"},
++    {"cl_recoil_crosshair_scale", "0"}, {"cl_hud_modern", "0"},
++    {"cl_radar_overview", "-1"}, {"cl_radar_style", "-1"}, {"cl_radar_alpha", "180"},
++    {"cl_radar_scale", "32"}, {"cl_radar_show_location", "1"},
++    {"cl_scoreboard_avatars", "-1"}, {"scoreboard_showhealth", "1"}, {"scoreboard_showmoney", "1"},
++    {"cl_bob", "0.01"}, {"cl_bobcycle", "0.8"}, {"cl_bobup", "0.5"}, {"cl_weaponlag", "0"},
++    {"volume", "0.8"}, {"voice_enable", "1"}, {"sensitivity", "3"}, {"m_filter", "0"}
++};
++
++static const char* g_profileCvars[] =
++{
++    "cc_hud_scale", "cc_hud_opacity", "cl_hud_modern", "cl_radar_overview", "cl_radar_style",
++    "cl_team_roster", "cl_spectator_hud_modern", "cl_scoreboard_avatars", "cl_killfeed_modern", "cl_voice_modern",
++    "hud_color", "hud_textmode", "hud_colored", "cl_hud_font",
++    "xhair_enable", "xhair_gap", "xhair_size", "xhair_thick", "xhair_pad", "xhair_dot", "xhair_t",
++    "xhair_dynamic_scale", "xhair_gap_useweaponvalue", "xhair_dynamic_move", "xhair_color", "xhair_additive",
++    "cc_crosshair_alpha", "cc_crosshair_dot_size", "cc_crosshair_outline", "cc_crosshair_outline_thickness",
++    "cl_recoil_crosshair_scale", "cl_crosshair_color", "cl_crosshair_translucent", "cl_crosshair_size", "cl_dynamiccrosshair",
++    "cc_viewmodel_x", "cc_viewmodel_y", "cc_viewmodel_z", "cc_viewmodel_sway", "cl_bob", "cl_bobcycle", "cl_bobup",
++    "cl_weaponlag", "cl_quakeguns", "cl_righthand",
++    "cl_radartype", "cl_radar_alpha", "cl_radar_scale", "cl_radar_show_location",
++    "scoreboard_showhealth", "scoreboard_showmoney", "cl_showpacketloss",
++    "volume", "MP3Volume", "voice_enable", "voice_scale",
++    "brightness", "gamma", "fps_max", "default_fov",
++    "sensitivity", "m_filter", "m_pitch", "m_yaw"
++};
++
++bool g_initialized = false;
++
++float Clamp(float value, float lo, float hi)
++{
++    if (value < lo) return lo;
++    if (value > hi) return hi;
++    return value;
++}
++
++void Set(const char* name, const char* value)
++{
++    if (name && value && gEngfuncs.Cvar_Set)
++        gEngfuncs.Cvar_Set((char*)name, (char*)value);
++}
++
++void SetValue(const char* name, float value)
++{
++    if (name && gEngfuncs.Cvar_SetValue)
++        gEngfuncs.Cvar_SetValue((char*)name, value);
++}
++
++void PrintUsage(const char* text)
++{
++    if (gEngfuncs.Con_Printf)
++        gEngfuncs.Con_Printf("[CustomClient] %s\n", text);
++}
++
++void ShowMenu(int id)
++{
++    if (!CS16VGUI_ShowMenu(id))
++        PrintUsage("VGUI menu unavailable. Use cc_help for console commands.");
++}
++
++void MenuRoot_f() { ShowMenu(CC_MENU_ROOT); }
++void MenuHud_f() { ShowMenu(CC_MENU_HUD); }
++void MenuCrosshair_f() { ShowMenu(CC_MENU_CROSSHAIR); }
++void MenuViewmodel_f() { ShowMenu(CC_MENU_VIEWMODEL); }
++void MenuRadar_f() { ShowMenu(CC_MENU_RADAR); }
++void MenuScoreboard_f() { ShowMenu(CC_MENU_SCOREBOARD); }
++void MenuAudio_f() { ShowMenu(CC_MENU_AUDIO); }
++void MenuVideo_f() { ShowMenu(CC_MENU_VIDEO); }
++void MenuControls_f() { ShowMenu(CC_MENU_CONTROLS); }
++void MenuAdvanced_f() { ShowMenu(CC_MENU_ADVANCED); }
++void MenuProfiles_f() { ShowMenu(CC_MENU_PROFILES); }
++
++void Help_f()
++{
++    if (!gEngfuncs.Con_Printf) return;
++    gEngfuncs.Con_Printf("\n=== CS 1.6 CUSTOM CLIENT ===\n");
++    gEngfuncs.Con_Printf("cc_menu                      open in-game options\n");
++    gEngfuncs.Con_Printf("cc_preset <classic|competitive|minimal|modern|low>\n");
++    gEngfuncs.Con_Printf("cc_crosshair_preset <default|small|competitive|dot|sharp>\n");
++    gEngfuncs.Con_Printf("cc_viewmodel_preset <classic|competitive|low|center|minimal>\n");
++    gEngfuncs.Con_Printf("cc_profile_save <name> / cc_profile_load <name> / cc_profile_delete <name>\n");
++    gEngfuncs.Con_Printf("cc_crosshair_export / cc_crosshair_import <code>\n");
++    gEngfuncs.Con_Printf("cc_step <cvar> <delta> <min> <max> / cc_toggle <cvar>\n\n");
++}
++
++bool SafeName(const char* input, char* output, int outputSize)
++{
++    if (!input || !input[0] || !output || outputSize < 2) return false;
++    int out = 0;
++    for (int i = 0; input[i] && out < outputSize - 1; ++i)
++    {
++        const unsigned char c = (unsigned char)input[i];
++        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
++            (c >= '0' && c <= '9') || c == '_' || c == '-')
++            output[out++] = (char)c;
++    }
++    output[out] = '\0';
++    return out > 0;
++}
++
++void MakeProfileDirs()
++{
++    const char* gameDir = gEngfuncs.pfnGetGameDirectory ? gEngfuncs.pfnGetGameDirectory() : NULL;
++    if (!gameDir || !gameDir[0]) return;
++    char path[1024];
++#if defined(_WIN32)
++    snprintf(path, sizeof(path), "%s\\customclient", gameDir); _mkdir(path);
++    snprintf(path, sizeof(path), "%s\\customclient\\profiles", gameDir); _mkdir(path);
++#else
++    snprintf(path, sizeof(path), "%s/customclient", gameDir); mkdir(path, 0755);
++    snprintf(path, sizeof(path), "%s/customclient/profiles", gameDir); mkdir(path, 0755);
++#endif
++}
++
++bool BuildProfilePath(const char* rawName, char* output, int outputSize)
++{
++    char safe[80];
++    if (!SafeName(rawName, safe, sizeof(safe))) return false;
++    const char* gameDir = gEngfuncs.pfnGetGameDirectory ? gEngfuncs.pfnGetGameDirectory() : NULL;
++    if (!gameDir || !gameDir[0]) return false;
++#if defined(_WIN32)
++    snprintf(output, outputSize, "%s\\customclient\\profiles\\%s.cfg", gameDir, safe);
++#else
++    snprintf(output, outputSize, "%s/customclient/profiles/%s.cfg", gameDir, safe);
++#endif
++    return true;
++}
++
++void WriteQuoted(FILE* fp, const char* text)
++{
++    fputc('"', fp);
++    if (text)
++    {
++        for (const char* p = text; *p; ++p)
++        {
++            if (*p == '"' || *p == '\\') fputc('\\', fp);
++            if (*p != '\r' && *p != '\n') fputc(*p, fp);
++        }
++    }
++    fputc('"', fp);
++}
++
++void ProfileSave_f()
++{
++    if (gEngfuncs.Cmd_Argc() < 2) { PrintUsage("usage: cc_profile_save <name>"); return; }
++    MakeProfileDirs();
++    char path[1024]; char safe[80];
++    if (!SafeName(gEngfuncs.Cmd_Argv(1), safe, sizeof(safe)) || !BuildProfilePath(safe, path, sizeof(path)))
++    { PrintUsage("invalid profile name"); return; }
++    FILE* fp = fopen(path, "wb");
++    if (!fp) { PrintUsage("could not create profile file"); return; }
++    fprintf(fp, "// CS16 Custom Client profile: %s\n", safe);
++    for (int i = 0; i < (int)(sizeof(g_profileCvars) / sizeof(g_profileCvars[0])); ++i)
++    {
++        cvar_t* cvar = gEngfuncs.pfnGetCvarPointer ? gEngfuncs.pfnGetCvarPointer((char*)g_profileCvars[i]) : NULL;
++        if (!cvar || !cvar->string) continue;
++        fprintf(fp, "%s ", g_profileCvars[i]); WriteQuoted(fp, cvar->string); fputc('\n', fp);
++    }
++    fclose(fp);
++    if (gEngfuncs.Con_Printf) gEngfuncs.Con_Printf("[CustomClient] profile saved: %s\n", safe);
++}
++
++void ProfileLoad_f()
++{
++    if (gEngfuncs.Cmd_Argc() < 2) { PrintUsage("usage: cc_profile_load <name>"); return; }
++    char safe[80]; if (!SafeName(gEngfuncs.Cmd_Argv(1), safe, sizeof(safe))) { PrintUsage("invalid profile name"); return; }
++    char command[180]; snprintf(command, sizeof(command), "exec customclient/profiles/%s.cfg\n", safe);
++    if (gEngfuncs.pfnClientCmd) gEngfuncs.pfnClientCmd(command);
++}
++
++void ProfileDelete_f()
++{
++    if (gEngfuncs.Cmd_Argc() < 2) { PrintUsage("usage: cc_profile_delete <name>"); return; }
++    char path[1024]; if (!BuildProfilePath(gEngfuncs.Cmd_Argv(1), path, sizeof(path))) { PrintUsage("invalid profile name"); return; }
++    if (remove(path) == 0) PrintUsage("profile deleted"); else PrintUsage("profile not found / could not delete");
++}
++
++void Step_f()
++{
++    if (gEngfuncs.Cmd_Argc() < 5) { PrintUsage("usage: cc_step <cvar> <delta> <min> <max>"); return; }
++    const char* name = gEngfuncs.Cmd_Argv(1);
++    cvar_t* cvar = gEngfuncs.pfnGetCvarPointer ? gEngfuncs.pfnGetCvarPointer((char*)name) : NULL;
++    if (!cvar) { PrintUsage("unknown cvar"); return; }
++    float value = cvar->value + (float)atof(gEngfuncs.Cmd_Argv(2));
++    const float lo = (float)atof(gEngfuncs.Cmd_Argv(3));
++    const float hi = (float)atof(gEngfuncs.Cmd_Argv(4));
++    SetValue(name, Clamp(value, lo, hi));
++}
++
++void Toggle_f()
++{
++    if (gEngfuncs.Cmd_Argc() < 2) { PrintUsage("usage: cc_toggle <cvar>"); return; }
++    const char* name = gEngfuncs.Cmd_Argv(1);
++    cvar_t* cvar = gEngfuncs.pfnGetCvarPointer ? gEngfuncs.pfnGetCvarPointer((char*)name) : NULL;
++    if (!cvar) { PrintUsage("unknown cvar"); return; }
++    SetValue(name, cvar->value <= 0.0f ? 1.0f : 0.0f);
++}
++
++
++void CrosshairColorNext_f()
++{
++    const char* current = CVAR_GET_STRING("xhair_color");
++    if (!current || !current[0] || !strncmp(current, "0 255 0", 7)) Set("xhair_color", "0 200 255 255");
++    else if (!strncmp(current, "0 200 255", 9)) Set("xhair_color", "255 255 255 255");
++    else if (!strncmp(current, "255 255 255", 11)) Set("xhair_color", "255 64 64 255");
++    else if (!strncmp(current, "255 64 64", 9)) Set("xhair_color", "255 200 0 255");
++    else Set("xhair_color", "0 255 0 255");
++}
++
++void CrosshairAlphaCycle_f()
++{
++    const float value = cc_crosshair_alpha ? cc_crosshair_alpha->value : 1.0f;
++    if (value > 0.8f) SetValue("cc_crosshair_alpha", 0.65f);
++    else if (value > 0.45f) SetValue("cc_crosshair_alpha", 0.35f);
++    else SetValue("cc_crosshair_alpha", 1.0f);
++}
++
++void CrosshairPreset(const char* preset)
++{
++    SetValue("xhair_enable", 1); SetValue("xhair_gap_useweaponvalue", 0); SetValue("xhair_additive", 0);
++    Set("xhair_color", "0 255 0 255"); SetValue("cc_crosshair_alpha", 1); SetValue("cc_crosshair_outline", 0);
++    if (!stricmp(preset, "small")) { SetValue("xhair_size", 3); SetValue("xhair_gap", 0); SetValue("xhair_thick", 1); SetValue("xhair_dot", 0); SetValue("xhair_t", 0); SetValue("xhair_dynamic_scale", 0); }
++    else if (!stricmp(preset, "competitive")) { SetValue("xhair_size", 4); SetValue("xhair_gap", -1); SetValue("xhair_thick", 1); SetValue("xhair_dot", 0); SetValue("xhair_t", 0); SetValue("xhair_dynamic_scale", 0); SetValue("cc_crosshair_outline", 1); }
++    else if (!stricmp(preset, "dot")) { SetValue("xhair_size", 0); SetValue("xhair_gap", 0); SetValue("xhair_thick", 1); SetValue("xhair_dot", 1); SetValue("cc_crosshair_dot_size", 3); SetValue("xhair_t", 0); SetValue("xhair_dynamic_scale", 0); }
++    else if (!stricmp(preset, "sharp")) { SetValue("xhair_size", 6); SetValue("xhair_gap", -2); SetValue("xhair_thick", 1); SetValue("xhair_dot", 0); SetValue("xhair_t", 1); SetValue("xhair_dynamic_scale", 0); }
++    else { SetValue("xhair_size", 4); SetValue("xhair_gap", 0); SetValue("xhair_thick", 1); SetValue("xhair_dot", 0); SetValue("cc_crosshair_dot_size", 0); SetValue("xhair_t", 0); SetValue("xhair_dynamic_scale", 0); }
++}
++
++void CrosshairPreset_f()
++{
++    if (gEngfuncs.Cmd_Argc() < 2) { PrintUsage("usage: cc_crosshair_preset <default|small|competitive|dot|sharp>"); return; }
++    CrosshairPreset(gEngfuncs.Cmd_Argv(1));
++}
++
++void ViewmodelPreset(const char* preset)
++{
++    SetValue("cc_viewmodel_sway", 1); SetValue("cl_bob", 0.01f); SetValue("cl_weaponlag", 0);
++    if (!stricmp(preset, "competitive")) { SetValue("cc_viewmodel_x", 1.5f); SetValue("cc_viewmodel_y", -1.0f); SetValue("cc_viewmodel_z", -1.5f); SetValue("cl_bob", 0.004f); SetValue("cl_weaponlag", 0.8f); }
++    else if (!stricmp(preset, "low")) { SetValue("cc_viewmodel_x", 1.0f); SetValue("cc_viewmodel_y", -2.0f); SetValue("cc_viewmodel_z", -3.0f); }
++    else if (!stricmp(preset, "center")) { SetValue("cc_viewmodel_x", 0); SetValue("cc_viewmodel_y", 0); SetValue("cc_viewmodel_z", -1.0f); }
++    else if (!stricmp(preset, "minimal")) { SetValue("cc_viewmodel_x", 2.0f); SetValue("cc_viewmodel_y", -4.0f); SetValue("cc_viewmodel_z", -4.0f); SetValue("cc_viewmodel_sway", 0); SetValue("cl_bob", 0); }
++    else { SetValue("cc_viewmodel_x", 0); SetValue("cc_viewmodel_y", 0); SetValue("cc_viewmodel_z", 0); }
++}
++
++void ViewmodelPreset_f()
++{
++    if (gEngfuncs.Cmd_Argc() < 2) { PrintUsage("usage: cc_viewmodel_preset <classic|competitive|low|center|minimal>"); return; }
++    ViewmodelPreset(gEngfuncs.Cmd_Argv(1));
++}
++
++void ApplyPreset(const char* name)
++{
++    if (!stricmp(name, "competitive"))
++    {
++        SetValue("cl_hud_modern", 1); SetValue("cc_hud_scale", 0.9f); CrosshairPreset("competitive"); ViewmodelPreset("competitive");
++        SetValue("cl_radar_alpha", 210); SetValue("cl_radar_scale", 36); SetValue("cl_scoreboard_avatars", 0);
++    }
++    else if (!stricmp(name, "minimal"))
++    {
++        SetValue("cl_hud_modern", 1); SetValue("cc_hud_scale", 0.82f); CrosshairPreset("small"); ViewmodelPreset("minimal");
++        SetValue("cl_team_roster", 0); SetValue("cl_scoreboard_avatars", 0); SetValue("cl_radar_show_location", 0);
++    }
++    else if (!stricmp(name, "modern"))
++    {
++        SetValue("cl_hud_modern", 1); SetValue("cc_hud_scale", 1.0f); CrosshairPreset("sharp"); ViewmodelPreset("competitive");
++        SetValue("cl_scoreboard_avatars", 1); SetValue("cl_radar_overview", 1); SetValue("cl_radar_style", 1);
++    }
++    else if (!stricmp(name, "low"))
++    {
++        SetValue("cl_hud_modern", 0); SetValue("cc_hud_scale", 1.0f); CrosshairPreset("small"); ViewmodelPreset("classic");
++        SetValue("cl_scoreboard_avatars", 0); SetValue("cl_radar_overview", 0); SetValue("cl_radar_style", 0); SetValue("cl_weather", 0); SetValue("cl_gunsmoke", 0); SetValue("fastsprites", 2);
++    }
++    else
++    {
++        SetValue("cl_hud_modern", 0); SetValue("cc_hud_scale", 1.0f); CrosshairPreset("default"); ViewmodelPreset("classic");
++        SetValue("cl_radar_overview", -1); SetValue("cl_radar_style", -1); SetValue("cl_scoreboard_avatars", -1);
++    }
++}
++
++void Preset_f()
++{
++    if (gEngfuncs.Cmd_Argc() < 2) { PrintUsage("usage: cc_preset <classic|competitive|minimal|modern|low>"); return; }
++    ApplyPreset(gEngfuncs.Cmd_Argv(1));
++}
++
++void Reset_f()
++{
++    for (int i = 0; i < (int)(sizeof(g_defaults) / sizeof(g_defaults[0])); ++i)
++        if (gEngfuncs.pfnGetCvarPointer && gEngfuncs.pfnGetCvarPointer((char*)g_defaults[i].name)) Set(g_defaults[i].name, g_defaults[i].value);
++    PrintUsage("custom client settings reset");
++}
++
++void CrosshairExport_f()
++{
++    const char* color = gEngfuncs.pfnGetCvarString ? CVAR_GET_STRING("xhair_color") : "0 255 0 255";
++    if (!gEngfuncs.Con_Printf) return;
++    gEngfuncs.Con_Printf("CCX1:%.2f,%.2f,%.2f,%.2f,%.0f,%.0f,%.2f,%.0f,%.0f,%.2f,%.0f,%.2f:%s\n",
++        CVAR_GET_FLOAT("xhair_size"), CVAR_GET_FLOAT("xhair_gap"), CVAR_GET_FLOAT("xhair_thick"),
++        CVAR_GET_FLOAT("xhair_pad"), CVAR_GET_FLOAT("xhair_dot"), CVAR_GET_FLOAT("xhair_t"),
++        CVAR_GET_FLOAT("xhair_dynamic_scale"), CVAR_GET_FLOAT("xhair_dynamic_move"), CVAR_GET_FLOAT("xhair_additive"),
++        CVAR_GET_FLOAT("cc_crosshair_alpha"), CVAR_GET_FLOAT("cc_crosshair_outline"),
++        CVAR_GET_FLOAT("cc_crosshair_outline_thickness"), color ? color : "0 255 0 255");
++}
++
++void CrosshairImport_f()
++{
++    if (gEngfuncs.Cmd_Argc() < 2) { PrintUsage("usage: cc_crosshair_import \"CCX1:...\""); return; }
++    const char* code = gEngfuncs.Cmd_Argv(1); if (strncmp(code, "CCX1:", 5)) { PrintUsage("invalid crosshair code"); return; }
++    float size,gap,thick,pad,dot,t,dyn,move,add,alpha,outline,outThick; int r,g,b,a;
++    if (sscanf(code + 5, "%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f:%d %d %d %d",
++        &size,&gap,&thick,&pad,&dot,&t,&dyn,&move,&add,&alpha,&outline,&outThick,&r,&g,&b,&a) != 16)
++    { PrintUsage("invalid crosshair code"); return; }
++    SetValue("xhair_enable",1); SetValue("xhair_size",size); SetValue("xhair_gap",gap); SetValue("xhair_thick",thick); SetValue("xhair_pad",pad);
++    SetValue("xhair_dot",dot); SetValue("xhair_t",t); SetValue("xhair_dynamic_scale",dyn); SetValue("xhair_dynamic_move",move); SetValue("xhair_additive",add);
++    SetValue("cc_crosshair_alpha",alpha); SetValue("cc_crosshair_outline",outline); SetValue("cc_crosshair_outline_thickness",outThick);
++    char color[64]; snprintf(color,sizeof(color),"%d %d %d %d",r,g,b,a); Set("xhair_color",color); PrintUsage("crosshair imported");
++}
++}
++
++extern "C" void CS16CC_Init(void)
++{
++    if (g_initialized) return;
++    g_initialized = true;
++    cc_hud_scale = CVAR_CREATE("cc_hud_scale", "1.0", FCVAR_ARCHIVE);
++    cc_hud_opacity = CVAR_CREATE("cc_hud_opacity", "1.0", FCVAR_ARCHIVE);
++    cc_viewmodel_x = CVAR_CREATE("cc_viewmodel_x", "0", FCVAR_ARCHIVE);
++    cc_viewmodel_y = CVAR_CREATE("cc_viewmodel_y", "0", FCVAR_ARCHIVE);
++    cc_viewmodel_z = CVAR_CREATE("cc_viewmodel_z", "0", FCVAR_ARCHIVE);
++    cc_viewmodel_sway = CVAR_CREATE("cc_viewmodel_sway", "1", FCVAR_ARCHIVE);
++    cc_crosshair_alpha = CVAR_CREATE("cc_crosshair_alpha", "1.0", FCVAR_ARCHIVE);
++    cc_crosshair_dot_size = CVAR_CREATE("cc_crosshair_dot_size", "0", FCVAR_ARCHIVE);
++    cc_crosshair_outline = CVAR_CREATE("cc_crosshair_outline", "0", FCVAR_ARCHIVE);
++    cc_crosshair_outline_thickness = CVAR_CREATE("cc_crosshair_outline_thickness", "1", FCVAR_ARCHIVE);
++
++    gEngfuncs.pfnAddCommand("cc_menu", MenuRoot_f); gEngfuncs.pfnAddCommand("cc_options", MenuRoot_f);
++    gEngfuncs.pfnAddCommand("cc_hud", MenuHud_f); gEngfuncs.pfnAddCommand("cc_crosshair", MenuCrosshair_f);
++    gEngfuncs.pfnAddCommand("cc_viewmodel", MenuViewmodel_f); gEngfuncs.pfnAddCommand("cc_radar", MenuRadar_f);
++    gEngfuncs.pfnAddCommand("cc_scoreboard", MenuScoreboard_f); gEngfuncs.pfnAddCommand("cc_audio", MenuAudio_f);
++    gEngfuncs.pfnAddCommand("cc_video", MenuVideo_f); gEngfuncs.pfnAddCommand("cc_controls", MenuControls_f);
++    gEngfuncs.pfnAddCommand("cc_advanced", MenuAdvanced_f); gEngfuncs.pfnAddCommand("cc_profiles", MenuProfiles_f);
++    gEngfuncs.pfnAddCommand("cc_help", Help_f); gEngfuncs.pfnAddCommand("cc_reset", Reset_f);
++    gEngfuncs.pfnAddCommand("cc_step", Step_f); gEngfuncs.pfnAddCommand("cc_toggle", Toggle_f);
++    gEngfuncs.pfnAddCommand("cc_preset", Preset_f); gEngfuncs.pfnAddCommand("cc_crosshair_preset", CrosshairPreset_f);
++    gEngfuncs.pfnAddCommand("cc_viewmodel_preset", ViewmodelPreset_f);
++    gEngfuncs.pfnAddCommand("cc_profile_save", ProfileSave_f); gEngfuncs.pfnAddCommand("cc_profile_load", ProfileLoad_f);
++    gEngfuncs.pfnAddCommand("cc_profile_delete", ProfileDelete_f);
++    gEngfuncs.pfnAddCommand("cc_profile_export", ProfileSave_f); gEngfuncs.pfnAddCommand("cc_profile_import", ProfileLoad_f);
++    gEngfuncs.pfnAddCommand("cc_crosshair_color_next", CrosshairColorNext_f);
++    gEngfuncs.pfnAddCommand("cc_crosshair_alpha_cycle", CrosshairAlphaCycle_f);
++    gEngfuncs.pfnAddCommand("cc_crosshair_export", CrosshairExport_f); gEngfuncs.pfnAddCommand("cc_crosshair_import", CrosshairImport_f);
++
++    PrintUsage("personalization layer initialized - type cc_menu");
++}
++
++extern "C" void CS16CC_Frame(void)
++{
++    if (cc_hud_scale)
++        gHUD.m_flScale = Clamp(cc_hud_scale->value, 0.65f, 1.5f);
++}
++
++extern "C" float CS16CC_HudScale(void)
++{
++    return cc_hud_scale ? Clamp(cc_hud_scale->value, 0.65f, 1.5f) : 1.0f;
++}
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/cl_dll/customclient/customclient.h cs16_custom_work/cs16-goldsrc-client-master/cl_dll/customclient/customclient.h
+--- cs16_original_check/cs16-goldsrc-client-master/cl_dll/customclient/customclient.h	1970-01-01 00:00:00.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/cl_dll/customclient/customclient.h	2026-08-31 04:59:06.794832015 +0000
+@@ -0,0 +1,29 @@
++#ifndef CS16_CUSTOMCLIENT_H
++#define CS16_CUSTOMCLIENT_H
++
++#include "cvardef.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++void CS16CC_Init(void);
++void CS16CC_Frame(void);
++float CS16CC_HudScale(void);
++
++extern cvar_t* cc_hud_scale;
++extern cvar_t* cc_hud_opacity;
++extern cvar_t* cc_viewmodel_x;
++extern cvar_t* cc_viewmodel_y;
++extern cvar_t* cc_viewmodel_z;
++extern cvar_t* cc_viewmodel_sway;
++extern cvar_t* cc_crosshair_alpha;
++extern cvar_t* cc_crosshair_dot_size;
++extern cvar_t* cc_crosshair_outline;
++extern cvar_t* cc_crosshair_outline_thickness;
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/cl_dll/hud.cpp cs16_custom_work/cs16-goldsrc-client-master/cl_dll/hud.cpp
+--- cs16_original_check/cs16-goldsrc-client-master/cl_dll/hud.cpp	2026-08-27 16:15:27.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/cl_dll/hud.cpp	2026-08-31 04:59:24.950342287 +0000
+@@ -37,6 +37,7 @@
+ #include "cs_vgui.h"
+ #include "ui/common/hud_style.h"
+ #include "ui/common/cs_localize.h"
++#include "customclient/customclient.h"
+ 
+ #if _WIN32
+ #define strncasecmp _strnicmp
+@@ -382,6 +383,9 @@
+ 	m_iNoConsolePrint = 0;
+ 	m_szServerName[0] = 0;
+ 
++	// Initialize the personalization layer before HUD elements register their own CVARs.
++	CS16CC_Init();
++
+ 	// fullscreen overlays
+ 	m_SniperScope.Init();
+ 	m_NVG.Init();
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/cl_dll/hud_redraw.cpp cs16_custom_work/cs16-goldsrc-client-master/cl_dll/hud_redraw.cpp
+--- cs16_original_check/cs16-goldsrc-client-master/cl_dll/hud_redraw.cpp	2026-08-27 16:15:27.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/cl_dll/hud_redraw.cpp	2026-08-31 04:59:24.950553509 +0000
+@@ -26,6 +26,7 @@
+ #endif
+ 
+ #include "draw_util.h"
++#include "customclient/customclient.h"
+ 
+ #define MAX_LOGO_FRAMES 56
+ 
+@@ -90,6 +91,7 @@
+ 	const bool traceThisRedraw = !tracedFirstRedraw || CS16_RuntimeTraceEnabled();
+ 	CS16VGUI2_BeginHudTextFrame();
+ 
++	CS16CC_Frame();
+ 	m_fOldTime = m_flTime;	// save time of previous redraw
+ 	m_flTime = flTime;
+ 	m_flTimeDelta = (double)m_flTime - m_fOldTime;
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/cl_dll/ui/vgui1/cs_vgui_bridge.cpp cs16_custom_work/cs16-goldsrc-client-master/cl_dll/ui/vgui1/cs_vgui_bridge.cpp
+--- cs16_original_check/cs16-goldsrc-client-master/cl_dll/ui/vgui1/cs_vgui_bridge.cpp	2026-08-27 16:15:27.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/cl_dll/ui/vgui1/cs_vgui_bridge.cpp	2026-08-31 05:05:44.165672697 +0000
+@@ -986,10 +986,10 @@
+ 
+ extern "C" float CS16VGUI_GetLayoutScale(void)
+ {
+-    // This client can render the HUD into a virtual resolution and upscale it
+-    // to the real window. VGUI1 is upscaled with it, while VGUI2 .res values
+-    // describe final pixel sizes, so compensate once while applying layout.
+-    return gHUD.m_flScale > 0.0f ? 1.0f / gHUD.m_flScale : 1.0f;
++    // Personalization HUD scale is intentionally independent from menu scale.
++    // Keeping VGUI1 at physical-pixel scale prevents the options panel from
++    // growing beyond 640x480 when the player chooses a smaller HUD layout.
++    return 1.0f;
+ }
+ 
+ extern "C" int CS16VGUI_Startup(int width, int height)
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/cl_dll/ui/vgui1/cs_vgui_viewport.cpp cs16_custom_work/cs16-goldsrc-client-master/cl_dll/ui/vgui1/cs_vgui_viewport.cpp
+--- cs16_original_check/cs16-goldsrc-client-master/cl_dll/ui/vgui1/cs_vgui_viewport.cpp	2026-08-27 16:15:27.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/cl_dll/ui/vgui1/cs_vgui_viewport.cpp	2026-08-31 05:03:48.468555129 +0000
+@@ -84,6 +84,17 @@
+     CS_MENU_BUY_MACHINEGUN = 33,
+     CS_MENU_BUY_EQUIPMENT = 34,
+     CS_MENU_COMMAND = 100,
++    CC_MENU_ROOT = 101,
++    CC_MENU_HUD = 102,
++    CC_MENU_CROSSHAIR = 103,
++    CC_MENU_VIEWMODEL = 104,
++    CC_MENU_RADAR = 105,
++    CC_MENU_SCOREBOARD = 106,
++    CC_MENU_AUDIO = 107,
++    CC_MENU_VIDEO = 108,
++    CC_MENU_CONTROLS = 109,
++    CC_MENU_ADVANCED = 110,
++    CC_MENU_PROFILES = 111,
+     CS_TEAM_T = 1,
+     CS_TEAM_CT = 2,
+     GOLDSRC_KEY_ESCAPE = 27,
+@@ -790,6 +801,162 @@
+     }
+ };
+ 
++class CCustomClientPanel final : public CCSMenuPanel
++{
++public:
++    CCustomClientPanel(CCSViewport* viewport, int menuId)
++        : CCSMenuPanel(TitleFor(menuId), HeightFor(menuId), 620)
++    {
++        int y = 56;
++        const int step = menuId == CC_MENU_CROSSHAIR ? 30 :
++            (menuId == CC_MENU_VIEWMODEL ? 32 : 34);
++        if (menuId == CC_MENU_ROOT)
++        {
++            AddButton(viewport, "1  HUD", y, 0, CC_MENU_HUD); y += step;
++            AddButton(viewport, "2  CROSSHAIR", y, 0, CC_MENU_CROSSHAIR); y += step;
++            AddButton(viewport, "3  VIEWMODEL", y, 0, CC_MENU_VIEWMODEL); y += step;
++            AddButton(viewport, "4  RADAR", y, 0, CC_MENU_RADAR); y += step;
++            AddButton(viewport, "5  SCOREBOARD", y, 0, CC_MENU_SCOREBOARD); y += step;
++            AddButton(viewport, "6  AUDIO", y, 0, CC_MENU_AUDIO); y += step;
++            AddButton(viewport, "7  VIDEO", y, 0, CC_MENU_VIDEO); y += step;
++            AddButton(viewport, "8  CONTROLS", y, 0, CC_MENU_CONTROLS); y += step;
++            AddButton(viewport, "9  ADVANCED", y, 0, CC_MENU_ADVANCED); y += step;
++            AddButton(viewport, "PROFILES / PRESETS", y, 0, CC_MENU_PROFILES); y += step;
++            AddButton(viewport, "0  CLOSE", y, 0, 0);
++        }
++        else if (menuId == CC_MENU_HUD)
++        {
++            AddButton(viewport, "VANILLA HUD", y, "hud_vanilla;cc_hud\n", 0); y += step;
++            AddButton(viewport, "MODERN HUD", y, "hud_modern;cc_hud\n", 0); y += step;
++            AddButton(viewport, "HUD SCALE  +", y, "cc_step cc_hud_scale 0.05 0.65 1.50;cc_hud\n", 0); y += step;
++            AddButton(viewport, "HUD SCALE  -", y, "cc_step cc_hud_scale -0.05 0.65 1.50;cc_hud\n", 0); y += step;
++            AddButton(viewport, "TEAM ROSTER ON/OFF", y, "cc_toggle cl_team_roster;cc_hud\n", 0); y += step;
++            AddButton(viewport, "MODERN KILL FEED ON/OFF", y, "cc_toggle cl_killfeed_modern;cc_hud\n", 0); y += step;
++            AddButton(viewport, "BACK", y, 0, CC_MENU_ROOT);
++        }
++        else if (menuId == CC_MENU_CROSSHAIR)
++        {
++            AddButton(viewport, "PRESET: DEFAULT", y, "cc_crosshair_preset default;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "PRESET: COMPETITIVE", y, "cc_crosshair_preset competitive;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "SIZE  +", y, "cc_step xhair_size 1 0 30;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "SIZE  -", y, "cc_step xhair_size -1 0 30;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "GAP  +", y, "cc_step xhair_gap 1 -20 40;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "GAP  -", y, "cc_step xhair_gap -1 -20 40;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "THICKNESS  +", y, "cc_step xhair_thick 1 0 12;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "DOT ON/OFF", y, "cc_toggle xhair_dot;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "T SHAPE ON/OFF", y, "cc_toggle xhair_t;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "OUTLINE ON/OFF", y, "cc_toggle cc_crosshair_outline;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "DYNAMIC ON/OFF", y, "cc_toggle xhair_dynamic_scale;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "COLOR: NEXT", y, "cc_crosshair_color_next;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "ALPHA: CYCLE", y, "cc_crosshair_alpha_cycle;cc_crosshair\n", 0); y += step;
++            AddButton(viewport, "BACK", y, 0, CC_MENU_ROOT);
++        }
++        else if (menuId == CC_MENU_VIEWMODEL)
++        {
++            AddButton(viewport, "PRESET: CLASSIC", y, "cc_viewmodel_preset classic;cc_viewmodel\n", 0); y += step;
++            AddButton(viewport, "PRESET: COMPETITIVE", y, "cc_viewmodel_preset competitive;cc_viewmodel\n", 0); y += step;
++            AddButton(viewport, "PRESET: LOW", y, "cc_viewmodel_preset low;cc_viewmodel\n", 0); y += step;
++            AddButton(viewport, "PRESET: CENTER", y, "cc_viewmodel_preset center;cc_viewmodel\n", 0); y += step;
++            AddButton(viewport, "X  +", y, "cc_step cc_viewmodel_x 0.5 -12 12;cc_viewmodel\n", 0); y += step;
++            AddButton(viewport, "X  -", y, "cc_step cc_viewmodel_x -0.5 -12 12;cc_viewmodel\n", 0); y += step;
++            AddButton(viewport, "Y  +", y, "cc_step cc_viewmodel_y 0.5 -12 12;cc_viewmodel\n", 0); y += step;
++            AddButton(viewport, "Y  -", y, "cc_step cc_viewmodel_y -0.5 -12 12;cc_viewmodel\n", 0); y += step;
++            AddButton(viewport, "Z  +", y, "cc_step cc_viewmodel_z 0.5 -12 12;cc_viewmodel\n", 0); y += step;
++            AddButton(viewport, "Z  -", y, "cc_step cc_viewmodel_z -0.5 -12 12;cc_viewmodel\n", 0); y += step;
++            AddButton(viewport, "SWAY ON/OFF", y, "cc_toggle cc_viewmodel_sway;cc_viewmodel\n", 0); y += step;
++            AddButton(viewport, "BACK", y, 0, CC_MENU_ROOT);
++        }
++        else if (menuId == CC_MENU_RADAR)
++        {
++            AddButton(viewport, "OVERVIEW ON/OFF", y, "cc_toggle cl_radar_overview;cc_radar\n", 0); y += step;
++            AddButton(viewport, "STYLE ON/OFF", y, "cc_toggle cl_radar_style;cc_radar\n", 0); y += step;
++            AddButton(viewport, "ALPHA  +", y, "cc_step cl_radar_alpha 15 40 255;cc_radar\n", 0); y += step;
++            AddButton(viewport, "ALPHA  -", y, "cc_step cl_radar_alpha -15 40 255;cc_radar\n", 0); y += step;
++            AddButton(viewport, "SCALE  +", y, "cc_step cl_radar_scale 2 8 64;cc_radar\n", 0); y += step;
++            AddButton(viewport, "SCALE  -", y, "cc_step cl_radar_scale -2 8 64;cc_radar\n", 0); y += step;
++            AddButton(viewport, "LOCATION TEXT ON/OFF", y, "cc_toggle cl_radar_show_location;cc_radar\n", 0); y += step;
++            AddButton(viewport, "BACK", y, 0, CC_MENU_ROOT);
++        }
++        else if (menuId == CC_MENU_SCOREBOARD)
++        {
++            AddButton(viewport, "STEAM AVATARS ON/OFF", y, "cc_toggle cl_scoreboard_avatars;cc_scoreboard\n", 0); y += step;
++            AddButton(viewport, "SHOW HEALTH ON/OFF", y, "cc_toggle scoreboard_showhealth;cc_scoreboard\n", 0); y += step;
++            AddButton(viewport, "SHOW MONEY ON/OFF", y, "cc_toggle scoreboard_showmoney;cc_scoreboard\n", 0); y += step;
++            AddButton(viewport, "PACKET LOSS ON/OFF", y, "cc_toggle cl_showpacketloss;cc_scoreboard\n", 0); y += step;
++            AddButton(viewport, "MODERN STYLE", y, "hud_modern;cc_scoreboard\n", 0); y += step;
++            AddButton(viewport, "VANILLA STYLE", y, "hud_vanilla;cc_scoreboard\n", 0); y += step;
++            AddButton(viewport, "BACK", y, 0, CC_MENU_ROOT);
++        }
++        else if (menuId == CC_MENU_AUDIO)
++        {
++            AddButton(viewport, "MASTER VOLUME  +", y, "cc_step volume 0.05 0 1;cc_audio\n", 0); y += step;
++            AddButton(viewport, "MASTER VOLUME  -", y, "cc_step volume -0.05 0 1;cc_audio\n", 0); y += step;
++            AddButton(viewport, "VOICE ON/OFF", y, "cc_toggle voice_enable;cc_audio\n", 0); y += step;
++            AddButton(viewport, "VOICE VOLUME  +", y, "cc_step voice_scale 0.05 0 1;cc_audio\n", 0); y += step;
++            AddButton(viewport, "VOICE VOLUME  -", y, "cc_step voice_scale -0.05 0 1;cc_audio\n", 0); y += step;
++            AddButton(viewport, "BACK", y, 0, CC_MENU_ROOT);
++        }
++        else if (menuId == CC_MENU_VIDEO)
++        {
++            AddButton(viewport, "FPS MAX: 100", y, "fps_max 100;cc_video\n", 0); y += step;
++            AddButton(viewport, "FPS MAX: 144", y, "fps_max 144;cc_video\n", 0); y += step;
++            AddButton(viewport, "FPS MAX: 240", y, "fps_max 240;cc_video\n", 0); y += step;
++            AddButton(viewport, "BRIGHTNESS +", y, "cc_step brightness 0.1 0 2;cc_video\n", 0); y += step;
++            AddButton(viewport, "BRIGHTNESS -", y, "cc_step brightness -0.1 0 2;cc_video\n", 0); y += step;
++            AddButton(viewport, "GAMMA +", y, "cc_step gamma 0.1 1.8 3;cc_video\n", 0); y += step;
++            AddButton(viewport, "GAMMA -", y, "cc_step gamma -0.1 1.8 3;cc_video\n", 0); y += step;
++            AddButton(viewport, "BACK", y, 0, CC_MENU_ROOT);
++        }
++        else if (menuId == CC_MENU_CONTROLS)
++        {
++            AddButton(viewport, "SENSITIVITY +", y, "cc_step sensitivity 0.1 0.1 20;cc_controls\n", 0); y += step;
++            AddButton(viewport, "SENSITIVITY -", y, "cc_step sensitivity -0.1 0.1 20;cc_controls\n", 0); y += step;
++            AddButton(viewport, "MOUSE FILTER ON/OFF", y, "cc_toggle m_filter;cc_controls\n", 0); y += step;
++            AddButton(viewport, "RESET MOUSE DEFAULT", y, "sensitivity 3;m_filter 0;m_pitch 0.022;m_yaw 0.022;cc_controls\n", 0); y += step;
++            AddButton(viewport, "BACK", y, 0, CC_MENU_ROOT);
++        }
++        else if (menuId == CC_MENU_ADVANCED)
++        {
++            AddButton(viewport, "VGUI CLIENT ON/OFF", y, "cc_toggle cs_vgui_enable;cc_advanced\n", 0); y += step;
++            AddButton(viewport, "WEAPON LAG +", y, "cc_step cl_weaponlag 0.25 0 5;cc_advanced\n", 0); y += step;
++            AddButton(viewport, "WEAPON LAG -", y, "cc_step cl_weaponlag -0.25 0 5;cc_advanced\n", 0); y += step;
++            AddButton(viewport, "HUD STYLE STATUS", y, "hud_style;cc_advanced\n", 0); y += step;
++            AddButton(viewport, "RESET CUSTOM CLIENT", y, "cc_reset;cc_advanced\n", 0); y += step;
++            AddButton(viewport, "BACK", y, 0, CC_MENU_ROOT);
++        }
++        else if (menuId == CC_MENU_PROFILES)
++        {
++            AddButton(viewport, "PRESET: CLASSIC", y, "cc_preset classic;cc_profiles\n", 0); y += step;
++            AddButton(viewport, "PRESET: COMPETITIVE", y, "cc_preset competitive;cc_profiles\n", 0); y += step;
++            AddButton(viewport, "PRESET: MINIMAL", y, "cc_preset minimal;cc_profiles\n", 0); y += step;
++            AddButton(viewport, "PRESET: MODERN", y, "cc_preset modern;cc_profiles\n", 0); y += step;
++            AddButton(viewport, "PRESET: LOW END", y, "cc_preset low;cc_profiles\n", 0); y += step;
++            AddButton(viewport, "SAVE PROFILE: MyConfig", y, "cc_profile_save MyConfig;cc_profiles\n", 0); y += step;
++            AddButton(viewport, "LOAD PROFILE: MyConfig", y, "cc_profile_load MyConfig;cc_profiles\n", 0); y += step;
++            AddButton(viewport, "DELETE PROFILE: MyConfig", y, "cc_profile_delete MyConfig;cc_profiles\n", 0); y += step;
++            AddButton(viewport, "BACK", y, 0, CC_MENU_ROOT);
++        }
++    }
++
++private:
++    static const char* TitleFor(int menuId)
++    {
++        switch (menuId)
++        {
++        case CC_MENU_HUD: return "CUSTOM CLIENT / HUD"; case CC_MENU_CROSSHAIR: return "CUSTOM CLIENT / CROSSHAIR";
++        case CC_MENU_VIEWMODEL: return "CUSTOM CLIENT / VIEWMODEL"; case CC_MENU_RADAR: return "CUSTOM CLIENT / RADAR";
++        case CC_MENU_SCOREBOARD: return "CUSTOM CLIENT / SCOREBOARD"; case CC_MENU_AUDIO: return "CUSTOM CLIENT / AUDIO";
++        case CC_MENU_VIDEO: return "CUSTOM CLIENT / VIDEO"; case CC_MENU_CONTROLS: return "CUSTOM CLIENT / CONTROLS";
++        case CC_MENU_ADVANCED: return "CUSTOM CLIENT / ADVANCED"; case CC_MENU_PROFILES: return "CUSTOM CLIENT / PROFILES";
++        default: return "CS 1.6 CUSTOM CLIENT / OPTIONS";
++        }
++    }
++    static int HeightFor(int menuId)
++    {
++        return menuId == CC_MENU_CROSSHAIR ? 478 : menuId == CC_MENU_ROOT ? 460 : menuId == CC_MENU_VIEWMODEL ? 450 : 390;
++    }
++};
++
+ class CCommandMenuPanel final : public CCSMenuPanel
+ {
+ public:
+@@ -893,6 +1060,8 @@
+             m_commandNodes[depth] = 0;
+             m_commandAnchorRows[depth] = 0;
+         }
++        for (int menuId = CC_MENU_ROOT; menuId <= CC_MENU_PROFILES; ++menuId)
++            m_customMenus[menuId - CC_MENU_ROOT] = AddPanel(new CCustomClientPanel(this, menuId));
+     }
+ 
+     void Attach(vgui::Panel* root, int width, int height)
+@@ -1010,6 +1179,11 @@
+             }
+             return 0;
+         }
++        if (m_currentMenu >= CC_MENU_ROOT && m_currentMenu <= CC_MENU_PROFILES)
++        {
++            if (keynum == '0') { if (m_currentMenu == CC_MENU_ROOT) PerformAction(0, 0); else ShowMenu(CC_MENU_ROOT); return 1; }
++            return 0;
++        }
+         if (m_currentMenu == CS_MENU_TEAM)
+         {
+             switch (keynum) { case '1': PerformAction("jointeam 1\n", 0); return 1; case '2': PerformAction("jointeam 2\n", 0); return 1; case '3': PerformAction("jointeam 3\n", 0); return 1; case '5': PerformAction("jointeam 5\n", 0); return 1; case '6': PerformAction("jointeam 6\n", 0); return 1; case '0': PerformAction(0, 0); return 1; default: return 0; }
+@@ -1104,6 +1278,9 @@
+         case CS_MENU_BUY_SMG: entries = m_team == CS_TEAM_CT ? g_smgsCT : g_smgsT; count = m_team == CS_TEAM_CT ? Count(g_smgsCT) : Count(g_smgsT); return m_team == CS_TEAM_CT ? m_smgsCT : m_smgsT;
+         case CS_MENU_BUY_MACHINEGUN: entries = g_machineGuns; count = Count(g_machineGuns); return m_team == CS_TEAM_CT ? m_machineGunsCT : m_machineGunsT;
+         case CS_MENU_BUY_EQUIPMENT: entries = m_team == CS_TEAM_CT ? g_equipmentCT : g_equipmentT; count = m_team == CS_TEAM_CT ? Count(g_equipmentCT) : Count(g_equipmentT); return m_team == CS_TEAM_CT ? m_equipmentCT : m_equipmentT;
++        case CC_MENU_ROOT: case CC_MENU_HUD: case CC_MENU_CROSSHAIR: case CC_MENU_VIEWMODEL: case CC_MENU_RADAR:
++        case CC_MENU_SCOREBOARD: case CC_MENU_AUDIO: case CC_MENU_VIDEO: case CC_MENU_CONTROLS: case CC_MENU_ADVANCED: case CC_MENU_PROFILES:
++            return m_customMenus[menuId - CC_MENU_ROOT];
+         default: return 0;
+         }
+     }
+@@ -1151,11 +1328,12 @@
+     int m_width, m_height, m_currentMenu, m_team;
+     const BuyEntry* m_currentEntries;
+     int m_currentEntryCount, m_commandNode, m_commandPage, m_commandDepth;
+-    CCSMenuPanel* m_panels[24]; int m_panelCount;
++    CCSMenuPanel* m_panels[40]; int m_panelCount;
+     CCSMenuPanel *m_teamMenu, *m_tClassMenu, *m_ctClassMenu, *m_buyRoot;
+     CCSMenuPanel *m_pistolsT, *m_pistolsCT, *m_shotgunsT, *m_shotgunsCT, *m_riflesT, *m_riflesCT;
+     CCSMenuPanel *m_smgsT, *m_smgsCT, *m_machineGunsT, *m_machineGunsCT, *m_equipmentT, *m_equipmentCT;
+     CCommandMenuPanel* m_commandMenus[MAX_COMMAND_MENU_DEPTH];
++    CCSMenuPanel* m_customMenus[11];
+     int m_commandNodes[MAX_COMMAND_MENU_DEPTH];
+     int m_commandAnchorRows[MAX_COMMAND_MENU_DEPTH];
+ };
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/cl_dll/view.cpp cs16_custom_work/cs16-goldsrc-client-master/cl_dll/view.cpp
+--- cs16_original_check/cs16-goldsrc-client-master/cl_dll/view.cpp	2026-08-27 16:15:27.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/cl_dll/view.cpp	2026-08-31 05:01:24.085990481 +0000
+@@ -9,6 +9,7 @@
+ #include <string.h>
+ 
+ #include "hud.h"
++#include "customclient/customclient.h"
+ #include "pm_math.h"
+ #include "cl_util.h"
+ #include "cvardef.h"
+@@ -948,7 +949,25 @@
+ 	}
+ 
+ 	V_CalcQuakeGuns();
++
++	// Let the stock lag implementation do its work, then expose a safe visual
++	// intensity multiplier. This affects only the local viewmodel.
++	vec3_t ccBaseViewmodelOrigin;
++	VectorCopy(view->origin, ccBaseViewmodelOrigin);
+ 	V_CalcViewModelLag(pparams, view->origin, view->angles);
++	const float ccSway = cc_viewmodel_sway ? bound(0.0f, cc_viewmodel_sway->value, 2.0f) : 1.0f;
++	for (int ccAxis = 0; ccAxis < 3; ++ccAxis)
++		view->origin[ccAxis] = ccBaseViewmodelOrigin[ccAxis] +
++			(view->origin[ccAxis] - ccBaseViewmodelOrigin[ccAxis]) * ccSway;
++
++	// Independent right/forward/up offsets. They are client-side presentation
++	// only and never modify player origin, traces, commands or weapon prediction.
++	const float ccX = cc_viewmodel_x ? bound(-12.0f, cc_viewmodel_x->value, 12.0f) : 0.0f;
++	const float ccY = cc_viewmodel_y ? bound(-12.0f, cc_viewmodel_y->value, 12.0f) : 0.0f;
++	const float ccZ = cc_viewmodel_z ? bound(-12.0f, cc_viewmodel_z->value, 12.0f) : 0.0f;
++	for (int ccAxis = 0; ccAxis < 3; ++ccAxis)
++		view->origin[ccAxis] += pparams->right[ccAxis] * ccX +
++			pparams->forward[ccAxis] * ccY + pparams->up[ccAxis] * ccZ;
+ 
+ 	// Smooth out whole view in multiplayer when on trains, lifts
+ 	if (cl_vsmoothing && cl_vsmoothing->value && (pparams->smoothing && (pparams->maxclients > 1)))
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/customclient/customclient.cfg cs16_custom_work/cs16-goldsrc-client-master/customclient/customclient.cfg
+--- cs16_original_check/cs16-goldsrc-client-master/customclient/customclient.cfg	1970-01-01 00:00:00.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/customclient/customclient.cfg	2026-08-31 05:05:26.321608392 +0000
+@@ -0,0 +1,16 @@
++// CS 1.6 Custom Client - optional baseline configuration
++// The client uses FCVAR_ARCHIVE for persistent settings, so this file is NOT
++// executed automatically and will not overwrite the player's config.cfg.
++
++cc_hud_scale "1.0"
++cc_hud_opacity "1.0"
++
++cc_viewmodel_x "0"
++cc_viewmodel_y "0"
++cc_viewmodel_z "0"
++cc_viewmodel_sway "1"
++
++cc_crosshair_alpha "1.0"
++cc_crosshair_dot_size "0"
++cc_crosshair_outline "0"
++cc_crosshair_outline_thickness "1"
+diff -ruN cs16_original_check/cs16-goldsrc-client-master/scripts/build-custom-client.ps1 cs16_custom_work/cs16-goldsrc-client-master/scripts/build-custom-client.ps1
+--- cs16_original_check/cs16-goldsrc-client-master/scripts/build-custom-client.ps1	1970-01-01 00:00:00.000000000 +0000
++++ cs16_custom_work/cs16-goldsrc-client-master/scripts/build-custom-client.ps1	2026-08-31 05:05:26.325918296 +0000
+@@ -0,0 +1,37 @@
++param(
++    [string]$Configuration = 'Release'
++)
++
++$ErrorActionPreference = 'Stop'
++$root = Resolve-Path (Join-Path $PSScriptRoot '..')
++Set-Location $root
++
++$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
++if (-not (Test-Path $vswhere)) {
++    throw 'Visual Studio Installer/vswhere.exe not found. Install Visual Studio C++ x86 build tools.'
++}
++
++$msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -Last 1
++if (-not $msbuild -or -not (Test-Path $msbuild)) {
++    throw 'MSBuild not found.'
++}
++
++Write-Host "Building Win32/x86 $Configuration..."
++& $msbuild '.\cs16cldll.sln' /m /t:Build "/p:Configuration=$Configuration" /p:Platform=x86
++if ($LASTEXITCODE -ne 0) { throw "MSBuild failed with code $LASTEXITCODE" }
++
++$dll = Join-Path $root "build\$Configuration\client.dll"
++if (-not (Test-Path $dll)) { throw "Build finished but client.dll was not found at $dll" }
++
++& (Join-Path $root 'scripts\verify-client.ps1') -Path $dll
++
++$out = Join-Path $root 'CS16-CUSTOM-CLIENT'
++New-Item -ItemType Directory -Force -Path $out | Out-Null
++Copy-Item $dll (Join-Path $out 'client.dll') -Force
++Copy-Item (Join-Path $root 'README_CUSTOMCLIENT.txt') (Join-Path $out 'README.txt') -Force
++New-Item -ItemType Directory -Force -Path (Join-Path $out 'customclient') | Out-Null
++Copy-Item (Join-Path $root 'customclient\customclient.cfg') (Join-Path $out 'customclient\customclient.cfg') -Force
++
++Write-Host ''
++Write-Host "READY: $out"
++Write-Host 'Copy client.dll to Half-Life\cstrike\cl_dlls\client.dll after backing up the original.'
